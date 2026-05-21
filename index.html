@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PROJECT: MACRO-SHIFT - 特工連線版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-green: #0f0;
+            --neon-cyan: #0ff;
+            --neon-orange: #f90;
+            --neon-purple: #c0f;
+            --neon-red: #f00;
+        }
+        body { 
+            font-family: 'Share Tech Mono', 'PingFang HK', 'Microsoft JhengHei', monospace; 
+            background-color: #050505;
+            color: #0f0;
+        }
+        
+        /* CRT 掃描線特效 */
+        .scanlines {
+            position: relative;
+            z-index: 0;
+        }
+        .scanlines::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 50;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        /* 霓虹特效按鈕 */
+        .neon-btn-green { border: 1px solid var(--neon-green); color: var(--neon-green); text-shadow: 0 0 5px var(--neon-green); box-shadow: inset 0 0 5px rgba(0,255,0,0.2), 0 0 5px rgba(0,255,0,0.2); transition: all 0.2s; }
+        .neon-btn-green:hover:not(:disabled) { background: var(--neon-green); color: #000; box-shadow: 0 0 15px var(--neon-green); }
+        
+        .neon-btn-cyan { border: 1px solid var(--neon-cyan); color: var(--neon-cyan); box-shadow: inset 0 0 5px rgba(0,255,255,0.2); transition: all 0.2s; }
+        .neon-btn-cyan:hover:not(:disabled) { background: var(--neon-cyan); color: #000; box-shadow: 0 0 15px var(--neon-cyan); }
+
+        .neon-btn-orange { border: 1px solid var(--neon-orange); color: var(--neon-orange); box-shadow: inset 0 0 5px rgba(255,153,0,0.2); transition: all 0.2s; }
+        .neon-btn-orange:hover:not(:disabled) { background: var(--neon-orange); color: #000; box-shadow: 0 0 15px var(--neon-orange); }
+
+        .neon-btn-purple { border: 1px solid var(--neon-purple); color: var(--neon-purple); box-shadow: inset 0 0 5px rgba(204,0,255,0.2); transition: all 0.2s; }
+        .neon-btn-purple:hover:not(:disabled) { background: var(--neon-purple); color: #000; box-shadow: 0 0 15px var(--neon-purple); }
+
+        .neon-btn-red { border: 1px solid var(--neon-red); color: var(--neon-red); box-shadow: inset 0 0 5px rgba(255,0,0,0.2); transition: all 0.2s; }
+        .neon-btn-red:hover:not(:disabled) { background: var(--neon-red); color: #000; box-shadow: 0 0 15px var(--neon-red); }
+
+        /* 動畫 */
+        .fade-in { animation: fadeIn 0.4s ease-in-out; }
+        .glitch-anim { animation: glitch 1s linear infinite; }
+        
+        @keyframes fadeIn { from { opacity: 0; filter: brightness(0); } to { opacity: 1; filter: brightness(1); } }
+        @keyframes glitch {
+            2%, 64% { transform: translate(2px,0) skew(0deg); }
+            4%, 60% { transform: translate(-2px,0) skew(0deg); }
+            62% { transform: translate(0,0) skew(5deg); }
+        }
+        
+        .progress-bar-fill { transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+        
+        /* 隱藏捲軸但保持可捲動 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #000; border-left: 1px solid #111; }
+        ::-webkit-scrollbar-thumb { background: #0f0; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 scanlines">
+
+    <!-- 主容器 -->
+    <div id="app-container" class="bg-black border border-green-500 shadow-[0_0_20px_rgba(0,255,0,0.15)] max-w-4xl w-full relative min-h-[600px] flex flex-col z-10">
+        
+        <!-- 標題列 -->
+        <div class="bg-gray-900 border-b border-green-500 p-3 flex justify-between items-center shrink-0">
+            <h1 class="text-lg font-bold tracking-widest text-green-400 truncate">
+                <i class="fas fa-satellite-dish mr-2 animate-pulse"></i>SYS.MACRO_SHIFT <span id="header-role" class="text-xs border border-green-500 px-2 py-0.5 ml-2 hidden"></span>
+            </h1>
+            <div id="status-bar" class="hidden space-x-2 sm:space-x-4 font-semibold text-xs sm:text-sm items-center text-green-400">
+                <span id="room-pin-display" class="border border-green-500 px-2 py-1 hidden">
+                    <i class="fas fa-lock mr-1"></i>CODE: <span class="text-white"></span>
+                </span>
+                <span class="border border-green-500 px-2 py-1 hidden md:inline-block">
+                    <i class="fas fa-user-secret mr-1"></i>ID: <span id="display-player-name" class="text-white">COMMANDER</span>
+                </span>
+                <span id="score-display" class="border border-green-500 px-2 py-1 hidden">
+                    <i class="fas fa-database mr-1"></i>CREDITS: <span id="score" class="text-white">0</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- 內容區 -->
+        <div class="flex-grow p-6 sm:p-8 overflow-y-auto" id="main-content">
+
+            <!-- Screen 1: 首頁 (角色選擇) -->
+            <div id="screen-home" class="fade-in text-center space-y-10 py-10">
+                <div class="inline-block relative">
+                    <i class="fas fa-fingerprint text-7xl text-green-500 glitch-anim"></i>
+                </div>
+                <div>
+                    <h2 class="text-3xl font-extrabold text-white tracking-widest mb-2 shadow-green-500">PROJECT: AD-AS</h2>
+                    <p class="text-green-600 text-sm tracking-widest">AWAITING CLEARANCE // 請選擇登入權限</p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-6 justify-center max-w-lg mx-auto">
+                    <button onclick="selectRole('teacher')" class="flex-1 neon-btn-green bg-black font-bold py-6 px-6 shadow-lg flex flex-col items-center gap-3 group">
+                        <i class="fas fa-terminal text-4xl group-hover:text-black"></i>
+                        <span class="text-xl tracking-widest">COMMANDER<br><span class="text-xs font-normal opacity-70 group-hover:text-black">指揮官 - 建立任務</span></span>
+                    </button>
+                    <button onclick="selectRole('student')" class="flex-1 neon-btn-cyan bg-black font-bold py-6 px-6 shadow-lg flex flex-col items-center gap-3 group">
+                        <i class="fas fa-user-ninja text-4xl group-hover:text-black"></i>
+                        <span class="text-xl tracking-widest">OPERATIVE<br><span class="text-xs font-normal opacity-70 group-hover:text-black">特工 - 加入行動</span></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Screen 2A: 老師準備大堂 -->
+            <div id="screen-teacher-lobby" class="hidden fade-in text-center">
+                <h2 class="text-xl font-bold text-green-500 mb-2 tracking-widest">>>> SECURE CHANNEL ESTABLISHED <<<</h2>
+                <div class="border border-green-500 bg-green-900/10 p-8 my-6 inline-block">
+                    <p class="text-green-400 font-bold mb-2 text-sm">授權碼 ACCESS CODE</p>
+                    <p id="teacher-room-pin" class="text-6xl font-black text-white tracking-widest text-shadow-[0_0_10px_#fff]"></p>
+                </div>
+                <div class="mb-8">
+                    <h3 class="font-bold text-green-600 mb-3 text-sm">CONNECTED OPERATIVES [ <span id="student-count" class="text-white">0</span> ]</h3>
+                    <div id="student-list" class="flex flex-wrap gap-2 justify-center max-w-2xl mx-auto min-h-[100px] p-4 bg-black border border-gray-800">
+                        <span class="text-gray-600 italic blink">Waiting for signals...</span>
+                    </div>
+                </div>
+                <button onclick="startNextRound()" class="neon-btn-green bg-black font-bold py-3 px-12 text-xl tracking-widest disabled:opacity-30 disabled:pointer-events-none" id="btn-start-game">
+                    INITIATE MISSION <i class="fas fa-bolt ml-2"></i>
+                </button>
+            </div>
+
+            <!-- Screen 2B: 學生加入畫面 -->
+            <div id="screen-student-join" class="hidden fade-in text-center max-w-sm mx-auto py-10 space-y-6">
+                <h2 class="text-2xl font-bold text-green-500 tracking-widest">SYSTEM LOGIN</h2>
+                <div class="space-y-4 text-left">
+                    <div>
+                        <label class="text-xs text-green-600">ENTER ACCESS CODE</label>
+                        <input type="text" id="input-room-pin" class="w-full px-4 py-3 bg-black border border-green-500 focus:border-white focus:shadow-[0_0_10px_rgba(255,255,255,0.5)] text-white text-center text-xl font-bold uppercase outline-none transition-all" maxlength="5">
+                    </div>
+                    <div>
+                        <label class="text-xs text-green-600">ENTER OPERATIVE ID</label>
+                        <input type="text" id="input-student-name" class="w-full px-4 py-3 bg-black border border-cyan-500 focus:border-white focus:shadow-[0_0_10px_rgba(255,255,255,0.5)] text-white text-center text-lg font-bold outline-none transition-all">
+                    </div>
+                </div>
+                <p id="join-error" class="text-red-500 font-bold hidden bg-red-900/30 p-2 border border-red-500"></p>
+                <button onclick="joinRoom()" class="w-full neon-btn-cyan bg-black font-bold py-3 text-lg tracking-widest" id="btn-join">
+                    HACK IN <i class="fas fa-network-wired ml-2"></i>
+                </button>
+            </div>
+
+            <!-- Screen 3: 學生等候/溫習畫面 -->
+            <div id="screen-student-waiting" class="hidden fade-in space-y-6 max-w-2xl mx-auto">
+                <div class="text-center bg-yellow-900/20 text-yellow-500 p-3 font-bold border border-yellow-500 animate-pulse text-sm">
+                    <i class="fas fa-spinner fa-spin mr-2"></i> UPLINK ESTABLISHED. STANDBY FOR ORDERS.
+                </div>
+                
+                <div class="border border-green-500 bg-black p-6">
+                    <h2 class="text-xl font-bold text-white text-center mb-6 tracking-widest border-b border-gray-700 pb-2"><i class="fas fa-folder-open text-green-500 mr-2"></i>INTEL BRIEFING // 賽前情報</h2>
+                    
+                    <div class="space-y-4 text-left">
+                        <div class="border-l-2 border-cyan-500 pl-3">
+                            <h3 class="font-bold text-cyan-400">1. 總需求 (AD)</h3>
+                            <p class="text-sm text-gray-400">C + I + G + NX。受稅率、利率、預期前景等影響。</p>
+                        </div>
+                        <div class="border-l-2 border-orange-500 pl-3">
+                            <h3 class="font-bold text-orange-400">2. 短期總供應 (SRAS) - <span class="text-red-400">只移 SRAS</span></h3>
+                            <p class="text-sm text-gray-400">影響生產成本。例如：貨幣工資、進口原材料價格。</p>
+                        </div>
+                        <div class="border-l-2 border-purple-500 pl-3">
+                            <h3 class="font-bold text-purple-400">3. 長期總供應 (LRAS) - <span class="text-red-400">同時移 LRAS & SRAS</span></h3>
+                            <p class="text-sm text-gray-400">影響潛在生產力。例如：勞工數量/質素、技術進步。</p>
+                        </div>
+                        <div class="border-l-2 border-red-500 pl-3 bg-red-900/10 p-2">
+                            <h3 class="font-bold text-red-500">⚠️ 幻象干擾 (沿線移動)</h3>
+                            <p class="text-sm text-gray-400">若情報顯示「整體物價水平改變」，此為沿線移動，<span class="text-white">切勿移動任何曲線</span>！</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Screen 4: 遊戲答題畫面 -->
+            <div id="screen-game" class="hidden fade-in flex flex-col items-center">
+                <div class="w-full flex justify-between items-center mb-4 text-green-600 font-bold border-b border-green-900 pb-2 text-sm tracking-widest">
+                    <span id="question-counter">FILE 1/10</span>
+                    <span id="teacher-answer-status" class="hidden text-cyan-500"><i class="fas fa-eye"></i> TARGETS LOCKED: <span id="answered-count" class="text-white">0</span> / <span id="total-students-game">0</span></span>
+                </div>
+                
+                <div class="border border-green-500 bg-green-900/10 p-6 sm:p-10 mb-8 text-center w-full relative">
+                    <div class="absolute top-0 left-0 w-2 h-2 border-t border-l border-green-500"></div>
+                    <div class="absolute top-0 right-0 w-2 h-2 border-t border-r border-green-500"></div>
+                    <div class="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-green-500"></div>
+                    <div class="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-green-500"></div>
+                    
+                    <p class="text-green-600 text-xs mb-2 text-left">>> INCOMING DATA...</p>
+                    <p id="question-text" class="text-xl sm:text-2xl font-bold text-white leading-relaxed tracking-wide"></p>
+                </div>
+
+                <!-- 學生操作區 -->
+                <div id="student-controls" class="hidden w-full max-w-3xl">
+                    <p class="text-center text-gray-500 text-sm mb-3">SELECT OVERRIDE PROTOCOL:</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="border border-gray-800 bg-black p-3 flex flex-col gap-2 relative group">
+                            <h5 class="text-center font-bold text-cyan-600 text-sm">總需求 (AD)</h5>
+                            <div class="flex gap-2">
+                                <button onclick="submitAnswer('AD_LEFT')" class="answer-btn flex-1 neon-btn-cyan bg-black py-3 text-sm font-bold"><i class="fas fa-arrow-left"></i> 減少 DECREASE</button>
+                                <button onclick="submitAnswer('AD_RIGHT')" class="answer-btn flex-1 neon-btn-cyan bg-black py-3 text-sm font-bold">增加 INCREASE <i class="fas fa-arrow-right"></i></button>
+                            </div>
+                        </div>
+                        <div class="border border-gray-800 bg-black p-3 flex flex-col gap-2 relative">
+                            <h5 class="text-center font-bold text-orange-600 text-sm">短期總供應 (僅 SRAS)</h5>
+                            <div class="flex gap-2">
+                                <button onclick="submitAnswer('SRAS_LEFT')" class="answer-btn flex-1 neon-btn-orange bg-black py-3 text-sm font-bold"><i class="fas fa-arrow-left"></i> 減少 DECREASE</button>
+                                <button onclick="submitAnswer('SRAS_RIGHT')" class="answer-btn flex-1 neon-btn-orange bg-black py-3 text-sm font-bold">增加 INCREASE <i class="fas fa-arrow-right"></i></button>
+                            </div>
+                        </div>
+                        <div class="border border-gray-800 bg-black p-3 flex flex-col gap-2 sm:col-span-2">
+                            <h5 class="text-center font-bold text-purple-600 text-sm">長/短期總供應 (LRAS & SRAS)</h5>
+                            <div class="flex gap-2">
+                                <button onclick="submitAnswer('LRAS_LEFT')" class="answer-btn flex-1 neon-btn-purple bg-black py-3 text-sm font-bold"><i class="fas fa-arrow-left"></i> 減少 DECREASE</button>
+                                <button onclick="submitAnswer('LRAS_RIGHT')" class="answer-btn flex-1 neon-btn-purple bg-black py-3 text-sm font-bold">增加 INCREASE <i class="fas fa-arrow-right"></i></button>
+                            </div>
+                        </div>
+                        <div class="sm:col-span-2 mt-2">
+                            <button onclick="submitAnswer('NONE')" class="answer-btn w-full neon-btn-red bg-black py-3 font-bold tracking-widest">
+                                <i class="fas fa-ban mr-2"></i> 無移動 (沿線移動 / 幻象) NO MOVEMENT
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 學生答題後等候區 -->
+                <div id="student-waiting-answer" class="hidden w-full text-center py-10 border border-green-800 bg-green-900/10">
+                    <i class="fas fa-fingerprint text-4xl text-green-500 mb-3 animate-pulse"></i>
+                    <h3 class="text-lg font-bold text-green-400 tracking-widest">DATA TRANSMITTED</h3>
+                    <p class="text-green-700 mt-2 text-sm">Standby for Commander's Analysis...</p>
+                </div>
+
+                <!-- 老師操作區 -->
+                <div id="teacher-controls" class="hidden w-full text-center mt-6">
+                    <button onclick="stopAndReview()" class="neon-btn-red bg-black font-bold py-4 px-10 text-xl tracking-widest">
+                        <i class="fas fa-radiation mr-2"></i> TERMINATE INPUT & ANALYZE
+                    </button>
+                </div>
+            </div>
+
+            <!-- Screen 5: 解題與統計畫面 (REVIEW) -->
+            <div id="screen-review" class="hidden fade-in w-full max-w-3xl mx-auto space-y-6">
+                <!-- 學生個人的對錯提示 -->
+                <div id="student-result-banner" class="hidden text-center p-3 font-bold text-lg border tracking-widest uppercase"></div>
+
+                <div class="border border-green-500 bg-black p-6 relative">
+                    <h3 class="text-green-500 font-bold text-sm mb-4 border-b border-green-900 pb-2 tracking-widest">>> OPERATIVE VECTORS (答題分佈)</h3>
+                    <div id="distribution-chart" class="space-y-4">
+                        <!-- Bars will be generated here -->
+                    </div>
+                </div>
+
+                <div class="border border-cyan-500 bg-cyan-900/10 p-6 relative">
+                    <h3 class="text-cyan-500 font-bold text-sm mb-2 tracking-widest">>> VERIFIED INTEL (正確答案)</h3>
+                    <p id="correct-answer-text" class="text-xl font-bold text-white mb-4"></p>
+                    <div class="bg-black border border-gray-700 p-4 text-gray-300 text-sm leading-relaxed">
+                        <span class="font-bold text-cyan-600">> DECRYPTION (解析):</span><br>
+                        <span id="explanation-text" class="text-green-100"></span>
+                    </div>
+                </div>
+
+                <!-- 老師操作區 -->
+                <div id="teacher-review-controls" class="hidden text-center pt-4">
+                    <button onclick="startNextRound()" class="neon-btn-green bg-black font-bold py-3 px-10 text-lg tracking-widest">
+                        <span id="btn-next-text">NEXT FILE</span> <i class="fas fa-forward ml-2"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Screen 6: 遊戲結束 / 龍虎榜 -->
+            <div id="screen-leaderboard" class="hidden fade-in text-center space-y-6 py-6">
+                <i class="fas fa-crown text-6xl text-yellow-500"></i>
+                <h2 class="text-2xl font-bold text-white tracking-widest shadow-green-500">MISSION ACCOMPLISHED<br><span class="text-green-500 text-lg">TOP OPERATIVES</span></h2>
+                
+                <div class="border border-green-500 bg-black overflow-hidden max-w-2xl mx-auto">
+                    <table class="w-full text-left text-sm sm:text-base">
+                        <thead class="bg-green-900/40 border-b border-green-500 text-green-400">
+                            <tr>
+                                <th class="py-3 px-4 text-center font-bold tracking-widest">RANK</th>
+                                <th class="py-3 px-4 font-bold tracking-widest">OPERATIVE ID</th>
+                                <th class="py-3 px-4 text-right font-bold tracking-widest">CREDITS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-body" class="divide-y divide-gray-800 text-gray-300">
+                            <!-- Rows generated here -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="student-final-score-banner" class="hidden bg-cyan-900/30 border border-cyan-500 text-cyan-400 p-4 font-bold text-xl inline-block mt-4 tracking-widest">
+                    YOUR FINAL CREDITS: <span id="my-final-score" class="text-white">0</span>
+                </div>
+
+                <div id="teacher-end-controls" class="hidden mt-8">
+                    <button onclick="location.reload()" class="neon-btn-red bg-black font-bold py-2 px-6 text-sm tracking-widest">
+                        <i class="fas fa-power-off mr-1"></i> CLOSE SYSTEM
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 載入 Firebase SDK (Modular) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, onSnapshot, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. 遊戲資料 (題庫)
+        // ==========================================
+        const questions = [
+            { text: "政府大幅增加基礎建設（例如興建新鐵路）的開支。", correct: "AD_RIGHT", explanation: "政府開支 (G) 增加是總需求 (AD) 的組成部分，因此 AD 向右移。" },
+            { text: "法定最低工資水平上調。", correct: "SRAS_LEFT", explanation: "工資上升會增加企業的生產成本。因為這不影響社會的潛在生產力，所以只會令短期總供應 (SRAS) 向左移，LRAS 不變。" },
+            { text: "政府全面推行免費大學教育，令勞動人口的教育水平顯著提升。", correct: "LRAS_RIGHT", explanation: "勞工質素提升會增加潛在產出。緊記：長期總供應 (LRAS) 增加，必然帶動短期總供應 (SRAS) 一同向右移！" },
+            { text: "本地整體物價水平 (General Price Level) 下降。", correct: "NONE", explanation: "幻象干擾！整體物價水平的變動，只會導致沿著 AD 及 AS 曲線移動 (Movement along the curve)，不會令曲線本身發生位移。" },
+            { text: "主要出口市場（例如美國）出現嚴重的經濟衰退。", correct: "AD_LEFT", explanation: "貿易夥伴收入減少，會導致對本國出口 (X) 的需求下降。淨出口 (NX) 減少，令 AD 向左移。" },
+            { text: "大量技術專才透過「優才計劃」移民本港。", correct: "LRAS_RIGHT", explanation: "勞動人口數量及質素雙雙提升，生產要素增加。這會令 LRAS 向右移，同時帶動 SRAS 向右移。" },
+            { text: "國際石油價格因地緣政治衝突而暴升。", correct: "SRAS_LEFT", explanation: "進口原材料價格上升會增加生產成本，令 SRAS 向左移（不利的供應衝擊），但不影響 LRAS。" },
+            { text: "中央銀行決定調低基準利率 (減息)。", correct: "AD_RIGHT", explanation: "減息會降低借貸成本，從而刺激私人消費 (C) 及投資 (I) 開支，令 AD 向右移。" },
+            { text: "由於天氣極度良好，本年的農作物出現罕見的大豐收。", correct: "SRAS_RIGHT", explanation: "短暫的良好天氣會降低農產品價格並增加短暫供應，令 SRAS 向右移。因非永久性改變，不影響 LRAS。" },
+            { text: "市民對未來的經濟前景感到非常悲觀。", correct: "AD_LEFT", explanation: "預期前景變差會令市民增加預防性儲蓄，減少消費及投資，令 AD 向左移。" }
+        ];
+
+        const answerLabels = {
+            "AD_LEFT": "[ AD ] 減少左移", "AD_RIGHT": "[ AD ] 增加右移",
+            "SRAS_LEFT": "[ SRAS ] 減少左移", "SRAS_RIGHT": "[ SRAS ] 增加右移",
+            "LRAS_LEFT": "[ LRAS&SRAS ] 左移", "LRAS_RIGHT": "[ LRAS&SRAS ] 右移",
+            "NONE": "[ NONE ] 沿線移動/幻象"
+        };
+
+        // ==========================================
+        // 2. 系統狀態與變數
+        // ==========================================
+        let appConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        let appId = typeof __app_id !== 'undefined' ? __app_id : 'econ-game-app';
+        let authToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        let isOfflineMode = !appConfig;
+        let db, auth, user;
+        let role = null; 
+        let currentRoomId = null;
+        let myName = "";
+        let myScore = 0;
+        let hasAnsweredCurrent = false;
+
+        let unsubRoom = null;
+        let unsubPlayers = null;
+        let unsubAnswers = null;
+
+        let roomState = {};
+        let playersData = [];
+        let answersData = [];
+
+        // ==========================================
+        // 3. Firebase 初始化 (MANDATORY RULES APPLIED)
+        // ==========================================
+        if (!isOfflineMode) {
+            const app = initializeApp(appConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+
+            const initAuth = async () => {
+                try {
+                    if (authToken) {
+                        await signInWithCustomToken(auth, authToken);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (e) {
+                    console.error("Auth Error:", e);
+                    alert("SYSTEM AUTH FAILURE. PLEASE REBOOT.");
+                }
+            };
+            initAuth();
+
+            onAuthStateChanged(auth, (u) => { user = u; });
+        }
+
+        // ==========================================
+        // 4. 畫面控制邏輯
+        // ==========================================
+        const screens = ['screen-home', 'screen-teacher-lobby', 'screen-student-join', 'screen-student-waiting', 'screen-game', 'screen-review', 'screen-leaderboard'];
+        
+        window.showScreen = function(screenId) {
+            screens.forEach(id => document.getElementById(id).classList.add('hidden'));
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        window.selectRole = function(selectedRole) {
+            role = selectedRole;
+            document.getElementById('header-role').textContent = role === 'teacher' ? 'CMD' : 'OPR';
+            document.getElementById('header-role').classList.remove('hidden');
+
+            if (role === 'teacher') {
+                createRoom();
+            } else {
+                showScreen('screen-student-join');
+            }
+        }
+
+        // ==========================================
+        // 5. 老師功能：建立房間與控制
+        // ==========================================
+        window.createRoom = async function() {
+            if (!user && !isOfflineMode) return alert("Establishing secure connection...");
+            
+            currentRoomId = Math.floor(1000 + Math.random() * 9000).toString();
+            
+            if (!isOfflineMode) {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+                await setDoc(roomRef, {
+                    roomId: currentRoomId,
+                    teacherId: user.uid,
+                    status: 'LOBBY', 
+                    currentQuestionIndex: -1,
+                    totalQuestions: questions.length
+                });
+                setupListeners(currentRoomId);
+            }
+
+            document.getElementById('teacher-room-pin').textContent = currentRoomId;
+            document.getElementById('room-pin-display').classList.remove('hidden');
+            document.getElementById('room-pin-display').querySelector('span').textContent = currentRoomId;
+            document.getElementById('status-bar').classList.add('flex');
+            document.getElementById('status-bar').classList.remove('hidden');
+            
+            showScreen('screen-teacher-lobby');
+        }
+
+        window.startNextRound = async function() {
+            if (!isOfflineMode && !user) return;
+            
+            const nextIndex = roomState.currentQuestionIndex !== undefined ? roomState.currentQuestionIndex + 1 : 0;
+            
+            if (nextIndex >= questions.length) {
+                if (!isOfflineMode) {
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId), { status: 'END' });
+                }
+                return;
+            }
+
+            if (!isOfflineMode) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId), {
+                    status: 'PLAYING',
+                    currentQuestionIndex: nextIndex
+                });
+            }
+        }
+
+        window.stopAndReview = async function() {
+            if (!isOfflineMode && !user) return;
+            if (!isOfflineMode) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId), { status: 'REVIEW' });
+            }
+        }
+
+        // ==========================================
+        // 6. 學生功能：加入房間與作答
+        // ==========================================
+        window.joinRoom = async function() {
+            if (!user && !isOfflineMode) return;
+
+            const pin = document.getElementById('input-room-pin').value.trim().toUpperCase();
+            const name = document.getElementById('input-student-name').value.trim();
+            const errLabel = document.getElementById('join-error');
+
+            if (!pin || !name) {
+                errLabel.textContent = "MISSING PARAMETERS";
+                errLabel.classList.remove('hidden');
+                return;
+            }
+
+            myName = name;
+            currentRoomId = pin;
+
+            if (!isOfflineMode) {
+                const roomSnap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId));
+                if (!roomSnap.exists()) {
+                    errLabel.textContent = "INVALID ACCESS CODE";
+                    errLabel.classList.remove('hidden');
+                    return;
+                }
+
+                const playerRef = doc(db, 'artifacts', appId, 'public', 'data', 'players', `${currentRoomId}_${user.uid}`);
+                await setDoc(playerRef, {
+                    roomId: currentRoomId,
+                    playerId: user.uid,
+                    name: myName,
+                    score: 0
+                });
+                setupListeners(currentRoomId);
+            }
+
+            document.getElementById('display-player-name').textContent = myName;
+            document.getElementById('score-display').classList.remove('hidden');
+            document.getElementById('room-pin-display').classList.remove('hidden');
+            document.getElementById('room-pin-display').querySelector('span').textContent = currentRoomId;
+            document.getElementById('status-bar').classList.add('flex');
+            document.getElementById('status-bar').classList.remove('hidden');
+
+            showScreen('screen-student-waiting');
+        }
+
+        window.submitAnswer = async function(selectedAns) {
+            if (!user && !isOfflineMode) return;
+            if (hasAnsweredCurrent) return;
+            
+            hasAnsweredCurrent = true;
+            const qIndex = roomState.currentQuestionIndex;
+            const correctAns = questions[qIndex].correct;
+            const isCorrect = (selectedAns === correctAns);
+
+            if (isCorrect) myScore += 10;
+            document.getElementById('score').textContent = myScore;
+
+            document.getElementById('student-controls').classList.add('hidden');
+            document.getElementById('student-waiting-answer').classList.remove('hidden');
+
+            if (!isOfflineMode) {
+                const ansRef = doc(db, 'artifacts', appId, 'public', 'data', 'answers', `${currentRoomId}_${qIndex}_${user.uid}`);
+                await setDoc(ansRef, {
+                    roomId: currentRoomId,
+                    questionIndex: qIndex,
+                    playerId: user.uid,
+                    answer: selectedAns,
+                    isCorrect: isCorrect
+                });
+
+                const playerRef = doc(db, 'artifacts', appId, 'public', 'data', 'players', `${currentRoomId}_${user.uid}`);
+                await updateDoc(playerRef, { score: myScore });
+            }
+        }
+
+        // ==========================================
+        // 7. 實時資料庫監聽與介面渲染
+        // ==========================================
+        function setupListeners(roomId) {
+            if (!user) return;
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomId);
+            unsubRoom = onSnapshot(roomRef, (doc) => {
+                if (doc.exists()) {
+                    roomState = doc.data();
+                    handleRoomStateChange();
+                }
+            }, (err) => console.error(err));
+
+            const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
+            unsubPlayers = onSnapshot(playersCol, (snapshot) => {
+                playersData = snapshot.docs.map(d => d.data()).filter(p => p.roomId === roomId);
+                updatePlayersUI();
+            }, (err) => console.error(err));
+
+            const answersCol = collection(db, 'artifacts', appId, 'public', 'data', 'answers');
+            unsubAnswers = onSnapshot(answersCol, (snapshot) => {
+                answersData = snapshot.docs.map(d => d.data()).filter(a => a.roomId === roomId);
+                updateAnswersUI();
+            }, (err) => console.error(err));
+        }
+
+        function handleRoomStateChange() {
+            const status = roomState.status;
+            const idx = roomState.currentQuestionIndex;
+
+            if (status === 'PLAYING') {
+                hasAnsweredCurrent = false;
+                showScreen('screen-game');
+                
+                document.getElementById('question-counter').textContent = `FILE ${idx + 1}/${questions.length}`;
+                document.getElementById('question-text').textContent = questions[idx].text;
+                
+                if (role === 'teacher') {
+                    document.getElementById('teacher-controls').classList.remove('hidden');
+                    document.getElementById('teacher-answer-status').classList.remove('hidden');
+                    document.getElementById('student-controls').classList.add('hidden');
+                    document.getElementById('student-waiting-answer').classList.add('hidden');
+                } else {
+                    document.getElementById('teacher-controls').classList.add('hidden');
+                    document.getElementById('teacher-answer-status').classList.add('hidden');
+                    document.getElementById('student-controls').classList.remove('hidden');
+                    document.getElementById('student-waiting-answer').classList.add('hidden');
+                }
+                updateAnswersUI(); 
+            } 
+            else if (status === 'REVIEW') {
+                showScreen('screen-review');
+                renderReviewScreen();
+            }
+            else if (status === 'END') {
+                showScreen('screen-leaderboard');
+                renderLeaderboard();
+            }
+        }
+
+        function updatePlayersUI() {
+            if (role === 'teacher' && roomState.status === 'LOBBY') {
+                document.getElementById('student-count').textContent = playersData.length;
+                const list = document.getElementById('student-list');
+                if (playersData.length > 0) {
+                    list.innerHTML = playersData.map(p => `<span class="bg-green-900/30 text-green-400 border border-green-500 px-3 py-1 text-sm tracking-widest">${p.name}</span>`).join('');
+                }
+            }
+            document.getElementById('total-students-game').textContent = playersData.length;
+        }
+
+        function updateAnswersUI() {
+            if (roomState.status !== 'PLAYING') return;
+            const currentQAns = answersData.filter(a => a.questionIndex === roomState.currentQuestionIndex);
+            document.getElementById('answered-count').textContent = currentQAns.length;
+        }
+
+        function renderReviewScreen() {
+            const idx = roomState.currentQuestionIndex;
+            const q = questions[idx];
+            const currentQAns = answersData.filter(a => a.questionIndex === idx);
+            const totalAns = currentQAns.length || 1; 
+
+            if (role === 'teacher') {
+                document.getElementById('teacher-review-controls').classList.remove('hidden');
+                document.getElementById('btn-next-text').textContent = (idx === questions.length - 1) ? "EXTRACT LEADERBOARD" : "NEXT FILE";
+                document.getElementById('student-result-banner').classList.add('hidden');
+            } else {
+                document.getElementById('teacher-review-controls').classList.add('hidden');
+                const banner = document.getElementById('student-result-banner');
+                banner.classList.remove('hidden');
+                
+                const myAns = currentQAns.find(a => a.playerId === user.uid);
+                if (myAns && myAns.isCorrect) {
+                    banner.innerHTML = "<i class='fas fa-check'></i> TARGET NEUTRALIZED (正確) +10";
+                    banner.className = "text-center p-3 font-bold text-lg border tracking-widest uppercase bg-green-900/30 border-green-500 text-green-400";
+                } else {
+                    banner.innerHTML = "<i class='fas fa-times'></i> MISSION FAILED (錯誤)";
+                    banner.className = "text-center p-3 font-bold text-lg border tracking-widest uppercase bg-red-900/30 border-red-500 text-red-500";
+                }
+            }
+
+            document.getElementById('correct-answer-text').textContent = answerLabels[q.correct];
+            document.getElementById('explanation-text').textContent = q.explanation;
+
+            const distObj = { "AD_LEFT":0, "AD_RIGHT":0, "SRAS_LEFT":0, "SRAS_RIGHT":0, "LRAS_LEFT":0, "LRAS_RIGHT":0, "NONE":0 };
+            currentQAns.forEach(a => { if (distObj[a.answer] !== undefined) distObj[a.answer]++; });
+
+            const chartContainer = document.getElementById('distribution-chart');
+            chartContainer.innerHTML = '';
+            
+            Object.keys(distObj).forEach(key => {
+                const count = distObj[key];
+                if (count > 0 || key === q.correct) {
+                    const pct = Math.round((count / totalAns) * 100);
+                    const isCorrect = key === q.correct;
+                    const barColor = isCorrect ? 'bg-cyan-500 shadow-[0_0_10px_#0ff]' : 'bg-gray-600';
+                    const textColor = isCorrect ? 'text-cyan-400 font-bold' : 'text-gray-500';
+                    
+                    const html = `
+                        <div class="flex flex-col mb-3 text-xs tracking-widest">
+                            <div class="flex justify-between mb-1 ${textColor}">
+                                <span>${answerLabels[key]} ${isCorrect ? '<i class="fas fa-crosshairs"></i>' : ''}</span>
+                                <span>${count} OPR (${pct}%)</span>
+                            </div>
+                            <div class="w-full bg-gray-900 border border-gray-700 h-2">
+                                <div class="${barColor} h-full progress-bar-fill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    `;
+                    chartContainer.insertAdjacentHTML('beforeend', html);
+                    
+                    setTimeout(() => {
+                        const bars = chartContainer.querySelectorAll('.progress-bar-fill');
+                        bars[bars.length-1].style.width = `${pct}%`;
+                    }, 50);
+                }
+            });
+        }
+
+        function renderLeaderboard() {
+            const sortedPlayers = [...playersData].sort((a, b) => b.score - a.score);
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = '';
+
+            const displayLimit = role === 'teacher' ? sortedPlayers.length : Math.min(5, sortedPlayers.length);
+
+            for (let i = 0; i < displayLimit; i++) {
+                const p = sortedPlayers[i];
+                let rankText = `0${i + 1}`.slice(-2);
+                let rowStyle = "";
+                let icon = "";
+                
+                if (i === 0) { icon = '<i class="fas fa-star text-yellow-500"></i>'; rowStyle = "text-yellow-400"; }
+                
+                const isMe = p.playerId === (user?.uid);
+                const bgStyle = isMe ? 'bg-green-900/30' : 'hover:bg-gray-900';
+
+                const html = `
+                    <tr class="border-b border-gray-800 transition-colors ${bgStyle} ${rowStyle}">
+                        <td class="py-3 px-4 text-center font-black tracking-widest">${icon} ${rankText}</td>
+                        <td class="py-3 px-4 tracking-widest">
+                            ${p.name} ${isMe ? '<span class="text-[10px] border border-green-500 text-green-500 px-1 ml-2 align-middle">YOU</span>' : ''}
+                        </td>
+                        <td class="py-3 px-4 text-right font-black tracking-widest">${p.score}</td>
+                    </tr>
+                `;
+                tbody.insertAdjacentHTML('beforeend', html);
+            }
+
+            if (role === 'teacher') {
+                document.getElementById('teacher-end-controls').classList.remove('hidden');
+            } else {
+                document.getElementById('student-final-score-banner').classList.remove('hidden');
+                document.getElementById('my-final-score').textContent = myScore;
+            }
+        }
+    </script>
+</body>
+</html>
